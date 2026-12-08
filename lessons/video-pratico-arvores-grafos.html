@@ -1,0 +1,635 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Vídeo Interativo — Árvores e Grafos em Python do Zero</title>
+<style>
+  :root {
+    --bg: #0d1117;
+    --panel: #161b22;
+    --border: #30363d;
+    --text: #e6edf3;
+    --muted: #8b949e;
+    --accent: #58a6ff;
+    --green: #3fb950;
+    --yellow: #d29922;
+    --purple: #bc8cff;
+    --red: #f85149;
+  }
+  * { box-sizing: border-box; margin: 0; padding: 0; }
+  body {
+    background: var(--bg);
+    color: var(--text);
+    font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
+    min-height: 100vh;
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    padding: 16px;
+  }
+  .player {
+    width: 100%;
+    max-width: 1020px;
+    background: var(--panel);
+    border: 1px solid var(--border);
+    border-radius: 12px;
+    overflow: hidden;
+    box-shadow: 0 20px 50px rgba(0,0,0,0.5);
+  }
+  .topbar {
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+    padding: 12px 18px;
+    background: #0b0f14;
+    border-bottom: 1px solid var(--border);
+  }
+  .topbar h1 { font-size: 1rem; font-weight: 600; color: var(--text); }
+  .badge {
+    font-size: 0.78rem;
+    padding: 3px 10px;
+    border-radius: 999px;
+    background: rgba(88,166,255,0.15);
+    color: var(--accent);
+    border: 1px solid rgba(88,166,255,0.3);
+  }
+  .stage {
+    padding: 24px;
+    min-height: 450px;
+    display: grid;
+    grid-template-columns: 1.1fr 0.9fr;
+    gap: 20px;
+    align-items: center;
+  }
+  @media (max-width: 820px) {
+    .stage { grid-template-columns: 1fr; }
+  }
+  .code-box {
+    background: #0b0f14;
+    border: 1px solid var(--border);
+    border-radius: 8px;
+    padding: 16px;
+    font-family: "Cascadia Code", "Fira Code", Consolas, monospace;
+    font-size: 0.88rem;
+    line-height: 1.55;
+    overflow-x: auto;
+  }
+  .line {
+    padding: 2px 8px;
+    border-radius: 4px;
+    transition: background 0.25s, border-left 0.25s;
+    border-left: 3px solid transparent;
+    white-space: pre;
+  }
+  .line.active {
+    background: rgba(88,166,255,0.16);
+    border-left-color: var(--accent);
+  }
+  .line.green {
+    background: rgba(63,185,80,0.16);
+    border-left-color: var(--green);
+  }
+  .kw { color: #ff7b72; }
+  .fn { color: #d2a8ff; }
+  .cm { color: #8b949e; font-style: italic; }
+  .num { color: #79c0ff; }
+  .str { color: #a5d6ff; }
+
+  .visual-box {
+    background: #0b0f14;
+    border: 1px solid var(--border);
+    border-radius: 8px;
+    padding: 18px;
+    min-height: 330px;
+    display: flex;
+    flex-direction: column;
+    justify-content: space-between;
+  }
+  .scene-title {
+    font-size: 1.15rem;
+    font-weight: 700;
+    color: var(--accent);
+    margin-bottom: 10px;
+  }
+  .canvas {
+    flex: 1;
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    justify-content: center;
+    gap: 12px;
+    padding: 8px 0;
+  }
+  .node-row { display: flex; gap: 24px; justify-content: center; align-items: center; }
+  .node {
+    width: 46px; height: 46px;
+    border-radius: 50%;
+    border: 2px solid var(--accent);
+    background: #161b22;
+    display: flex; align-items: center; justify-content: center;
+    font-weight: 700; font-size: 1rem;
+    transition: all 0.35s ease;
+    opacity: 0.25; transform: scale(0.85);
+  }
+  .node.show { opacity: 1; transform: scale(1); }
+  .node.hit { background: var(--green); border-color: var(--green); color: #0b0f14; transform: scale(1.12); }
+  .node.cur { background: var(--yellow); border-color: var(--yellow); color: #0b0f14; transform: scale(1.12); }
+
+  .box-list {
+    display: flex; gap: 8px; flex-wrap: wrap; justify-content: center;
+  }
+  .chip {
+    padding: 6px 12px;
+    border-radius: 6px;
+    border: 1px solid var(--border);
+    background: #161b22;
+    font-family: monospace;
+    font-size: 0.9rem;
+    transition: all 0.3s;
+  }
+  .chip.hi { border-color: var(--green); background: rgba(63,185,80,0.2); color: var(--green); font-weight: 700; }
+
+  .subtitle-bar {
+    background: rgba(0,0,0,0.55);
+    border-top: 1px solid var(--border);
+    padding: 14px 24px;
+    font-size: 1.02rem;
+    line-height: 1.45;
+    color: #fff;
+    min-height: 68px;
+    display: flex;
+    align-items: center;
+    gap: 12px;
+  }
+  .subtitle-tag {
+    font-size: 0.72rem;
+    text-transform: uppercase;
+    letter-spacing: 0.06em;
+    padding: 3px 8px;
+    border-radius: 4px;
+    background: var(--purple);
+    color: #0b0f14;
+    font-weight: 800;
+    flex-shrink: 0;
+  }
+  .controls {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: 10px;
+    padding: 12px 18px;
+    background: #0b0f14;
+    border-top: 1px solid var(--border);
+  }
+  button {
+    background: #21262d;
+    color: var(--text);
+    border: 1px solid var(--border);
+    padding: 7px 14px;
+    border-radius: 6px;
+    cursor: pointer;
+    font-size: 0.88rem;
+    font-weight: 600;
+  }
+  button:hover { background: #30363d; }
+  button.primary { background: var(--accent); color: #0b0f14; border-color: var(--accent); }
+  .progress-wrap {
+    flex: 1;
+    min-width: 180px;
+    display: flex;
+    align-items: center;
+    gap: 8px;
+  }
+  .progress {
+    flex: 1;
+    height: 8px;
+    background: #21262d;
+    border-radius: 999px;
+    overflow: hidden;
+    cursor: pointer;
+  }
+  .progress-fill {
+    height: 100%;
+    background: var(--accent);
+    width: 0%;
+    transition: width 0.25s;
+  }
+  .chapters {
+    display: flex; gap: 6px; flex-wrap: wrap;
+    width: 100%;
+    margin-top: 4px;
+  }
+  .chap-btn {
+    font-size: 0.78rem;
+    padding: 4px 10px;
+    border-radius: 999px;
+    background: #161b22;
+  }
+  .chap-btn.active {
+    background: rgba(88,166,255,0.2);
+    border-color: var(--accent);
+    color: var(--accent);
+  }
+</style>
+</head>
+<body>
+
+<div class="player">
+  <div class="topbar">
+    <h1>🎬 Vídeo Prático: Árvores (ABB) &amp; Grafos em Python — Do Zero</h1>
+    <span class="badge" id="stepCounter">Passo 1 / 12</span>
+  </div>
+
+  <div class="stage">
+    <div class="code-box" id="codeBox"></div>
+    <div class="visual-box">
+      <div class="scene-title" id="sceneTitle"></div>
+      <div class="canvas" id="visualCanvas"></div>
+      <div style="font-size:0.82rem; color:var(--muted);" id="visualHint"></div>
+    </div>
+  </div>
+
+  <div class="subtitle-bar">
+    <span class="subtitle-tag">Narração</span>
+    <span id="narration"></span>
+  </div>
+
+  <div class="controls">
+    <button class="primary" id="playBtn" onclick="togglePlay()">⏸ Pausar</button>
+    <button onclick="prevStep()">⏮ Anterior</button>
+    <button onclick="nextStep()">⏭ Próximo</button>
+    <button onclick="cycleSpeed()" id="speedBtn">1.0x</button>
+    <div class="progress-wrap">
+      <div class="progress" onclick="seek(event)"><div class="progress-fill" id="progressFill"></div></div>
+    </div>
+    <div class="chapters">
+      <button class="chap-btn" onclick="goTo(0)">1. Como Começar (Entrada)</button>
+      <button class="chap-btn" onclick="goTo(2)">2. ABB: Classe e Inserir</button>
+      <button class="chap-btn" onclick="goTo(5)">3. ABB: Percursos</button>
+      <button class="chap-btn" onclick="goTo(7)">4. Grafo: Lista de Adj</button>
+      <button class="chap-btn" onclick="goTo(9)">5. Grafo: BFS vs DFS</button>
+    </div>
+  </div>
+</div>
+
+<script>
+const steps = [
+  {
+    chap: 0,
+    title: "1. Como começar qualquer questão",
+    code: [
+      { t: '<span class="cm"># 1. Ler dois números na mesma linha (ex: N vértices, M arestas)</span>', hi: 'active' },
+      { t: 'n, m = <span class="fn">map</span>(<span class="fn">int</span>, <span class="fn">input</span>().split())' },
+      { t: '' },
+      { t: '<span class="cm"># 2. Ler vários números numa linha como lista</span>' },
+      { t: 'valores = <span class="fn">list</span>(<span class="fn">map</span>(<span class="fn">int</span>, <span class="fn">input</span>().split()))' },
+      { t: '' },
+      { t: '<span class="cm"># 3. Imprimir lista sem espaço sobrando no final</span>' },
+      { t: '<span class="fn">print</span>(*valores)' }
+    ],
+    visual: `
+      <div class="chip">Entrada: <code>"5 4"</code></div>
+      <div style="color:var(--muted)">⬇ split() + map(int, ...)</div>
+      <div class="box-list"><div class="chip hi">n = 5</div><div class="chip hi">m = 4</div></div>
+    `,
+    hint: "Use sempre print(*lista) para não tomar erro de espaço sobrando no final.",
+    narration: "Toda questão começa lendo a entrada. input().split() quebra pelos espaços, e map(int, ...) transforma cada pedaço em número inteiro."
+  },
+  {
+    chap: 0,
+    title: "1. Quando não diz quantos casos tem (EOF)",
+    code: [
+      { t: '<span class="kw">while True</span>:', hi: 'active' },
+      { t: '    <span class="kw">try</span>:', hi: 'active' },
+      { t: '        linha = <span class="fn">input</span>().strip()' },
+      { t: '        <span class="kw">if not</span> linha: <span class="kw">continue</span>' },
+      { t: '        <span class="cm"># resolve o caso aqui</span>' },
+      { t: '    <span class="kw">except</span> EOFError:', hi: 'green' },
+      { t: '        <span class="kw">break</span>', hi: 'green' }
+    ],
+    visual: `
+      <div class="box-list">
+        <div class="chip hi">Caso 1 ✓</div>
+        <div class="chip hi">Caso 2 ✓</div>
+        <div class="chip" style="border-color:var(--red);color:var(--red)">EOF → break</div>
+      </div>
+    `,
+    hint: "Se o enunciado falar 'a entrada termina com fim de arquivo (EOF)', use esse bloco.",
+    narration: "Se a questão não falar quantos testes existem, envolva tudo em while True com try e except EOFError: break."
+  },
+  {
+    chap: 1,
+    title: "2. Árvore Binária (ABB): A estrutura do Nó",
+    code: [
+      { t: '<span class="kw">class</span> <span class="fn">No</span>:', hi: 'active' },
+      { t: '    <span class="kw">def</span> <span class="fn">__init__</span>(self, val):', hi: 'active' },
+      { t: '        self.val = val', hi: 'green' },
+      { t: '        self.esq = <span class="kw">None</span>', hi: 'green' },
+      { t: '        self.dir = <span class="kw">None</span>', hi: 'green' },
+      { t: '' },
+      { t: '<span class="cm"># Árvore começa vazia:</span>' },
+      { t: 'raiz = <span class="kw">None</span>' }
+    ],
+    visual: `
+      <div class="node show cur">10</div>
+      <div class="node-row">
+        <div class="chip">esq = None</div>
+        <div class="chip">dir = None</div>
+      </div>
+    `,
+    hint: "Um nó só guarda 3 coisas: o valor dele, o filho da esquerda e o filho da direita.",
+    narration: "Para árvore, você sempre cria a class No com val, esq = None e dir = None. A árvore inteira começa apenas com raiz = None."
+  },
+  {
+    chap: 1,
+    title: "2. Inserindo o primeiro valor (10)",
+    code: [
+      { t: '<span class="kw">def</span> <span class="fn">inserir</span>(raiz, val):' },
+      { t: '    <span class="kw">if</span> raiz <span class="kw">is None</span>:', hi: 'active' },
+      { t: '        <span class="kw">return</span> No(val)', hi: 'green' },
+      { t: '    <span class="kw">if</span> val &lt; raiz.val:' },
+      { t: '        raiz.esq = inserir(raiz.esq, val)' },
+      { t: '    <span class="kw">elif</span> val &gt; raiz.val:' },
+      { t: '        raiz.dir = inserir(raiz.dir, val)' },
+      { t: '    <span class="kw">return</span> raiz' }
+    ],
+    visual: `
+      <div class="chip">Chamou: <code>raiz = inserir(None, 10)</code></div>
+      <div class="node show hit">10</div>
+    `,
+    hint: "Regra da ABB: menor vai pra esquerda, maior vai pra direita.",
+    narration: "Quando raiz é None, chegamos num espaço vazio: criamos No(10) e retornamos ele. Agora a raiz da árvore é o 10!"
+  },
+  {
+    chap: 1,
+    title: "2. Inserindo o 5 (menor que 10 → esquerda)",
+    code: [
+      { t: '<span class="kw">def</span> <span class="fn">inserir</span>(raiz, val):' },
+      { t: '    <span class="kw">if</span> raiz <span class="kw">is None</span>:' },
+      { t: '        <span class="kw">return</span> No(val)' },
+      { t: '    <span class="kw">if</span> val &lt; raiz.val:', hi: 'active' },
+      { t: '        raiz.esq = inserir(raiz.esq, val)', hi: 'green' },
+      { t: '    <span class="kw">elif</span> val &gt; raiz.val:' },
+      { t: '        raiz.dir = inserir(raiz.dir, val)' },
+      { t: '    <span class="kw">return</span> raiz', hi: 'active' }
+    ],
+    visual: `
+      <div class="node show">10</div>
+      <div style="color:var(--muted)">↙ menor que 10</div>
+      <div class="node-row">
+        <div class="node show hit">5</div>
+        <div class="node">15</div>
+      </div>
+    `,
+    hint: "raiz.esq = ... é o que 'conecta' o novo nó 5 no braço esquerdo do 10!",
+    narration: "5 é menor que 10, então descemos para raiz.esq (que era None). Lá nasce o No(5) e o 'raiz.esq =' encaixa ele na esquerda do 10."
+  },
+  {
+    chap: 2,
+    title: "3. Os 3 Percursos Recursivos (Pré, Em, Pós)",
+    code: [
+      { t: '<span class="kw">def</span> <span class="fn">em_ordem</span>(raiz, res): <span class="cm"># Esq → Raiz → Dir</span>', hi: 'active' },
+      { t: '    <span class="kw">if</span> raiz <span class="kw">is None</span>: <span class="kw">return</span>' },
+      { t: '    em_ordem(raiz.esq, res)' },
+      { t: '    res.append(raiz.val) <span class="cm"># ← Mude só esta linha!</span>', hi: 'green' },
+      { t: '    em_ordem(raiz.dir, res)' },
+      { t: '' },
+      { t: '<span class="cm"># Pré-ordem: res.append antes de esq</span>' },
+      { t: '<span class="cm"># Pós-ordem: res.append depois de dir</span>' }
+    ],
+    visual: `
+      <div class="node-row"><div class="node show">10</div></div>
+      <div class="node-row"><div class="node show">5</div><div class="node show">15</div></div>
+      <div class="box-list">
+        <div class="chip hi">Em-ordem: 5, 10, 15 (ordenado!)</div>
+      </div>
+    `,
+    hint: "Em-ordem na ABB SEMPRE sai em ordem crescente!",
+    narration: "Os 3 percursos são iguais: só muda onde você coloca o res.append(raiz.val). Antes (Pré), no meio (Em-ordem, sai ordenado!) ou no fim (Pós)."
+  },
+  {
+    chap: 2,
+    title: "3. Percurso Por Nível (BFS na Árvore, sem deque)",
+    code: [
+      { t: '<span class="kw">def</span> <span class="fn">por_nivel</span>(raiz):' },
+      { t: '    <span class="kw">if not</span> raiz: <span class="kw">return</span> []' },
+      { t: '    fila, res, i = [raiz], [], <span class="num">0</span>', hi: 'active' },
+      { t: '    <span class="kw">while</span> i &lt; <span class="fn">len</span>(fila):' },
+      { t: '        atual = fila[i]; i += <span class="num">1</span>', hi: 'green' },
+      { t: '        res.append(atual.val)' },
+      { t: '        <span class="kw">if</span> atual.esq: fila.append(atual.esq)' },
+      { t: '        <span class="kw">if</span> atual.dir: fila.append(atual.dir)' },
+      { t: '    <span class="kw">return</span> res' }
+    ],
+    visual: `
+      <div class="box-list">
+        <div class="chip hi">Nível 0: [10]</div>
+        <div class="chip hi">Nível 1: [5, 15]</div>
+      </div>
+    `,
+    hint: "Usar fila[i] + i += 1 funciona igualzinho ao deque.popleft(), sem importar nada!",
+    narration: "Para visitar por nível, usamos uma fila com índice i. Tiramos o atual, colocamos o filho esquerdo e depois o direito no fim da fila."
+  },
+  {
+    chap: 3,
+    title: "4. Grafo: Criando a Lista de Adjacência",
+    code: [
+      { t: 'n, m = <span class="fn">map</span>(<span class="fn">int</span>, <span class="fn">input</span>().split())' },
+      { t: 'grafo = [[] <span class="kw">for</span> _ <span class="kw">in</span> <span class="fn">range</span>(n)] <span class="cm"># NUNCA [[]]*n</span>', hi: 'green' },
+      { t: '' },
+      { t: '<span class="kw">for</span> _ <span class="kw">in</span> <span class="fn">range</span>(m):', hi: 'active' },
+      { t: '    u, v = <span class="fn">map</span>(<span class="fn">int</span>, <span class="fn">input</span>().split())' },
+      { t: '    grafo[u].append(v)', hi: 'active' },
+      { t: '    grafo[v].append(u) <span class="cm"># tire se for direcionado</span>' }
+    ],
+    visual: `
+      <div class="box-list" style="flex-direction:column; align-items:stretch; width:100%;">
+        <div class="chip hi">grafo[0] = [1, 2]</div>
+        <div class="chip">grafo[1] = [0]</div>
+        <div class="chip">grafo[2] = [0]</div>
+      </div>
+    `,
+    hint: "grafo[u] guarda a lista de todos os vizinhos conectados ao vértice u.",
+    narration: "Em grafos, representamos as conexões com Lista de Adjacência: [[] for _ in range(n)]. Cada aresta (u, v) entra nos dois lados se for mão dupla."
+  },
+  {
+    chap: 3,
+    title: "4. Atenção: Grafo 1..N vs Letras",
+    code: [
+      { t: '<span class="cm"># Se os vértices forem de 1 até N:</span>' },
+      { t: 'grafo = [[] <span class="kw">for</span> _ <span class="kw">in</span> <span class="fn">range</span>(n + <span class="num">1</span>)]', hi: 'green' },
+      { t: '' },
+      { t: '<span class="cm"># Se os vértices forem letras/nomes (ex: "A", "B"):</span>' },
+      { t: 'grafo = {}', hi: 'active' },
+      { t: 'grafo.setdefault(u, []).append(v)' },
+      { t: 'grafo.setdefault(v, []).append(u)' }
+    ],
+    visual: `
+      <div class="box-list">
+        <div class="chip hi">0..N-1 → range(n)</div>
+        <div class="chip hi">1..N → range(n + 1)</div>
+        <div class="chip hi">Nomes → dict {}</div>
+      </div>
+    `,
+    hint: "Olhe sempre os exemplos de entrada para ver se o primeiro vértice é 0 ou 1!",
+    narration: "Se o exercício numerar os vértices de 1 a N, crie range(n + 1) para não dar IndexError. Se forem letras ou nomes, use um dicionário {}."
+  },
+  {
+    chap: 4,
+    title: "5. Grafo BFS — Menor Caminho em Arestas",
+    code: [
+      { t: '<span class="kw">def</span> <span class="fn">bfs</span>(grafo, inicio):' },
+      { t: '    dist = {inicio: <span class="num">0</span>} <span class="cm"># já marca visitado!</span>', hi: 'green' },
+      { t: '    fila, i = [inicio], <span class="num">0</span>' },
+      { t: '    <span class="kw">while</span> i &lt; <span class="fn">len</span>(fila):' },
+      { t: '        u = fila[i]; i += <span class="num">1</span>' },
+      { t: '        <span class="kw">for</span> v <span class="kw">in</span> grafo[u]:', hi: 'active' },
+      { t: '            <span class="kw">if</span> v <span class="kw">not in</span> dist:', hi: 'active' },
+      { t: '                dist[v] = dist[u] + <span class="num">1</span>', hi: 'green' },
+      { t: '                fila.append(v)' },
+      { t: '    <span class="kw">return</span> dist' }
+    ],
+    visual: `
+      <div class="node-row">
+        <div class="node show cur">0 (d=0)</div>
+        <div class="node show hit">1 (d=1)</div>
+        <div class="node show">2 (d=2)</div>
+      </div>
+      <div class="chip">BFS = Fila → garante menor nº de passos!</div>
+    `,
+    hint: "Pediu 'menor quantidade de passos/arestas/saltos'? É sempre BFS!",
+    narration: "A BFS usa fila e explora em ondas. Por isso, a primeira vez que ela alcança um vértice v, dist[v] = dist[u] + 1 já é o menor caminho possível."
+  },
+  {
+    chap: 4,
+    title: "5. Grafo DFS — Explorar Tudo / Componentes",
+    code: [
+      { t: '<span class="kw">def</span> <span class="fn">dfs</span>(grafo, u, visitados):' },
+      { t: '    visitados.add(u)', hi: 'green' },
+      { t: '    <span class="kw">for</span> v <span class="kw">in</span> grafo[u]:', hi: 'active' },
+      { t: '        <span class="kw">if</span> v <span class="kw">not in</span> visitados:' },
+      { t: '            dfs(grafo, v, visitados)', hi: 'active' },
+      { t: '' },
+      { t: '<span class="cm"># Contar quantos grupos/ilhas existem:</span>' },
+      { t: 'comp = <span class="num">0</span>; vis = <span class="fn">set</span>()' },
+      { t: '<span class="kw">for</span> v <span class="kw">in</span> <span class="fn">range</span>(n):' },
+      { t: '    <span class="kw">if</span> v <span class="kw">not in</span> vis: dfs(grafo, v, vis); comp += <span class="num">1</span>', hi: 'green' }
+    ],
+    visual: `
+      <div class="box-list">
+        <div class="chip hi">Grupo 1: {0, 1, 2}</div>
+        <div class="chip hi">Grupo 2: {3, 4}</div>
+      </div>
+      <div class="chip">Total de componentes = 2</div>
+    `,
+    hint: "Cada vez que o 'for' encontra um vértice não visitado, achou um novo grupo isolado!",
+    narration: "A DFS vai fundo recursivamente até visitar todo um grupo conectado. Contando quantas vezes chamamos a DFS no laço, achamos o total de componentes."
+  },
+  {
+    chap: 4,
+    title: "Resumo Final: O que escolher na hora H",
+    code: [
+      { t: '<span class="cm"># ÁRVORE (hierarquia, esquerda &lt; raiz &lt; direita)</span>' },
+      { t: '<span class="cm"># → class No + inserir / buscar / em_ordem</span>', hi: 'green' },
+      { t: '' },
+      { t: '<span class="cm"># GRAFO: menor distância em passos?</span>' },
+      { t: '<span class="cm"># → BFS (fila + dist)</span>', hi: 'active' },
+      { t: '' },
+      { t: '<span class="cm"># GRAFO: grupos conexos ou detectar ciclo?</span>' },
+      { t: '<span class="cm"># → DFS (recursão + visitados)</span>', hi: 'active' }
+    ],
+    visual: `
+      <div class="box-list" style="flex-direction:column;">
+        <div class="chip hi">1. Leia n, m com map(int, input().split())</div>
+        <div class="chip hi">2. Árvore = No(val, esq, dir)</div>
+        <div class="chip hi">3. Grafo = [[] for _ in range(n)]</div>
+      </div>
+    `,
+    hint: "Boa prova! Você já tem o mapa completo na mão.",
+    narration: "Recapitulando: Árvore usa No com esquerda e direita; Grafo usa lista de adjacência. Menor caminho é BFS, componentes e ciclos é DFS. Boa prova!"
+  }
+];
+
+let idx = 0;
+let playing = true;
+let speed = 1;
+let timer = null;
+
+function render() {
+  const s = steps[idx];
+  document.getElementById('stepCounter').textContent = `Passo ${idx + 1} / ${steps.length}`;
+  document.getElementById('sceneTitle').textContent = s.title;
+  document.getElementById('visualCanvas').innerHTML = s.visual;
+  document.getElementById('visualHint').textContent = s.hint;
+  document.getElementById('narration').textContent = s.narration;
+  document.getElementById('codeBox').innerHTML = s.code
+    .map(l => `<div class="line ${l.hi || ''}">${l.t || ' '}</div>`)
+    .join('');
+  document.getElementById('progressFill').style.width = `${((idx + 1) / steps.length) * 100}%`;
+
+  const btns = document.querySelectorAll('.chap-btn');
+  btns.forEach((b, i) => b.classList.toggle('active', i === s.chap));
+}
+
+function scheduleNext() {
+  clearTimeout(timer);
+  if (!playing) return;
+  timer = setTimeout(() => {
+    if (idx < steps.length - 1) {
+      idx++;
+      render();
+      scheduleNext();
+    } else {
+      playing = false;
+      document.getElementById('playBtn').textContent = '▶ Replay';
+    }
+  }, 5500 / speed);
+}
+
+function togglePlay() {
+  if (idx === steps.length - 1 && !playing) idx = 0;
+  playing = !playing;
+  document.getElementById('playBtn').textContent = playing ? '⏸ Pausar' : '▶ Play';
+  render();
+  scheduleNext();
+}
+
+function nextStep() {
+  if (idx < steps.length - 1) idx++;
+  render();
+  scheduleNext();
+}
+
+function prevStep() {
+  if (idx > 0) idx--;
+  render();
+  scheduleNext();
+}
+
+function goTo(stepIdx) {
+  idx = stepIdx;
+  render();
+  scheduleNext();
+}
+
+function cycleSpeed() {
+  const speeds = [1, 1.5, 2, 0.75];
+  speed = speeds[(speeds.indexOf(speed) + 1) % speeds.length];
+  document.getElementById('speedBtn').textContent = speed + 'x';
+  scheduleNext();
+}
+
+function seek(e) {
+  const rect = e.currentTarget.getBoundingClientRect();
+  const ratio = Math.max(0, Math.min(1, (e.clientX - rect.left) / rect.width));
+  idx = Math.min(steps.length - 1, Math.floor(ratio * steps.length));
+  render();
+  scheduleNext();
+}
+
+render();
+scheduleNext();
+</script>
+</body>
+</html>
