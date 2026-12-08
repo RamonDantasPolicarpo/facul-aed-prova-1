@@ -1,0 +1,275 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Cola Prática Python — Árvores e Grafos (Sem Libs)</title>
+  <link rel="stylesheet" href="../assets/course.css">
+  <style>
+    body { max-width: 1020px; }
+    .grid { display: grid; grid-template-columns: 1fr 1fr; gap: 16px; margin-top: 12px; }
+    .full { grid-column: 1 / -1; }
+    .card { border: 1px solid var(--border); border-radius: 6px; padding: 14px 16px; background: var(--surface); }
+    .card h2 { margin-top: 0; font-size: 1.12rem; border-bottom: 1px solid var(--border); padding-bottom: 6px; }
+    .card h3 { margin: 10px 0 4px; font-size: 0.96rem; color: var(--accent); }
+    pre { margin: 6px 0 10px; font-size: 0.84rem; line-height: 1.42; overflow-x: auto; }
+    .warn { background: #fff8e6; border-left: 4px solid #d97706; padding: 8px 12px; border-radius: 4px; font-size: 0.9rem; margin: 8px 0; }
+    .tip { background: var(--success-light); border-left: 4px solid var(--success); padding: 8px 12px; border-radius: 4px; font-size: 0.9rem; margin: 8px 0; }
+    @media (max-width: 780px) { .grid { grid-template-columns: 1fr; } }
+    @media print { body { padding: 10px; font-size: 12px; } .grid { gap: 10px; } pre { font-size: 11px; } }
+  </style>
+</head>
+<body>
+
+<span class="lesson-number">Referência Prática — Python Puro</span>
+<h1>Cola Prática: Árvores (ABB) e Grafos em Python</h1>
+<p class="subtitle">Implementações limpas <strong>sem bibliotecas externas</strong> (sem <code>deque</code>, sem <code>heapq</code>), prontas para copiar/adaptar na prova prática.</p>
+
+<div class="warn">
+  <strong>⚠️ 5 Pegadinhas Mortais em Python na Prova:</strong>
+  <ol style="margin:4px 0 0 18px; padding:0;">
+    <li><strong>Lista de adjacência:</strong> use <code>[[] for _ in range(n)]</code>. <strong>NUNCA</strong> use <code>[[]] * n</code> (todas as linhas apontam para a mesma lista!).</li>
+    <li><strong>BFS:</strong> marque como visitado <strong>ANTES</strong> de dar <code>fila.append(v)</code> (senão entra repetido na fila e dá TLE/memória).</li>
+    <li><strong>DFS em grafo grande:</strong> sempre coloque <code>import sys; sys.setrecursionlimit(10**6)</code> se puder importar <code>sys</code>, ou use pilha iterativa.</li>
+    <li><strong>Formatação de saída:</strong> acumule em <code>res = []</code> e use <code>print(*res)</code> (evita espaço sobrando no final da linha — erro clássico de Presentation Error!).</li>
+    <li><strong>Fila sem <code>deque</code>:</strong> use <code>fila = [inicio]</code> e <code>atual = fila.pop(0)</code> (ou índice <code>i = 0; while i &lt; len(fila): atual = fila[i]; i += 1</code>, que é <code>O(1)</code>!).</li>
+  </ol>
+</div>
+
+<div class="grid">
+
+  <div class="card">
+    <h2>1. Leitura de Entrada (Padrão Prova)</h2>
+<pre><code># 1 linha com N e M inteiros
+n, m = map(int, input().split())
+
+# Lista de inteiros na mesma linha
+valores = list(map(int, input().split()))
+
+# Várias linhas até EOF (quando não diz quantos casos)
+while True:
+    try:
+        linha = input().strip()
+        if not linha:
+            continue
+        # processa linha...
+    except EOFError:
+        break
+
+# Lendo M arestas (grafo não-direcionado, 0 a N-1)
+grafo = [[] for _ in range(n)]
+for _ in range(m):
+    u, v = map(int, input().split())
+    grafo[u].append(v)
+    grafo[v].append(u) # remova esta linha se for direcionado</code></pre>
+    <div class="tip">Se os vértices forem de <strong>1 a N</strong>, crie <code>[[] for _ in range(n + 1)]</code>. Se forem letras/nomes, use dicionário: <code>grafo = {}</code>.</div>
+  </div>
+
+  <div class="card">
+    <h2>2. Árvore Binária de Busca (ABB)</h2>
+<pre><code>class No:
+    def __init__(self, val):
+        self.val = val
+        self.esq = None
+        self.dir = None
+
+def inserir(raiz, val):
+    if raiz is None:
+        return No(val)
+    if val &lt; raiz.val:
+        raiz.esq = inserir(raiz.esq, val)
+    elif val &gt; raiz.val:
+        raiz.dir = inserir(raiz.dir, val)
+    return raiz
+
+def buscar(raiz, x):
+    if raiz is None:
+        return False
+    if x == raiz.val:
+        return True
+    if x &lt; raiz.val:
+        return buscar(raiz.esq, x)
+    return buscar(raiz.dir, x)
+
+def contar_nos(raiz):
+    if raiz is None:
+        return 0
+    return 1 + contar_nos(raiz.esq) + contar_nos(raiz.dir)
+
+def altura(raiz):
+    if raiz is None:
+        return -1  # 0 se contar nós; -1 se contar arestas
+    return 1 + max(altura(raiz.esq), altura(raiz.dir))</code></pre>
+  </div>
+
+  <div class="card">
+    <h2>3. Percursos em Árvore (DFS + Por Nível)</h2>
+<pre><code>def pre_ordem(raiz, res):   # Raiz, Esq, Dir
+    if raiz is None: return
+    res.append(raiz.val)
+    pre_ordem(raiz.esq, res)
+    pre_ordem(raiz.dir, res)
+
+def em_ordem(raiz, res):    # Esq, Raiz, Dir (sai ordenado!)
+    if raiz is None: return
+    em_ordem(raiz.esq, res)
+    res.append(raiz.val)
+    em_ordem(raiz.dir, res)
+
+def pos_ordem(raiz, res):   # Esq, Dir, Raiz
+    if raiz is None: return
+    pos_ordem(raiz.esq, res)
+    pos_ordem(raiz.dir, res)
+    res.append(raiz.val)
+
+def por_nivel(raiz):        # BFS em árvore (sem deque)
+    if raiz is None: return []
+    fila = [raiz]
+    res = []
+    i = 0
+    while i &lt; len(fila):
+        atual = fila[i]
+        i += 1
+        res.append(atual.val)
+        if atual.esq: fila.append(atual.esq)
+        if atual.dir: fila.append(atual.dir)
+    return res</code></pre>
+  </div>
+
+  <div class="card">
+    <h2>4. Reconstrução (Pré + Em → Pós) e Remoção ABB</h2>
+    <h3>Reconstruir Árvore (Pré-ordem + Em-ordem)</h3>
+<pre><code>def reconstruir(pre, em):
+    if not pre or not em:
+        return None
+    raiz_val = pre[0]
+    raiz = No(raiz_val)
+    idx = em.index(raiz_val)
+    raiz.esq = reconstruir(pre[1:1+idx], em[:idx])
+    raiz.dir = reconstruir(pre[1+idx:], em[idx+1:])
+    return raiz</code></pre>
+    <h3>Remover Nó da ABB</h3>
+<pre><code>def remover(raiz, val):
+    if raiz is None: return None
+    if val &lt; raiz.val:
+        raiz.esq = remover(raiz.esq, val)
+    elif val &gt; raiz.val:
+        raiz.dir = remover(raiz.dir, val)
+    else:
+        if raiz.esq is None: return raiz.dir
+        if raiz.dir is None: return raiz.esq
+        # 2 filhos: menor da subárvore direita
+        suc = raiz.dir
+        while suc.esq:
+            suc = suc.esq
+        raiz.val = suc.val
+        raiz.dir = remover(raiz.dir, suc.val)
+    return raiz</code></pre>
+  </div>
+
+  <div class="card">
+    <h2>5. BFS em Grafo (Menor Caminho e Bipartido)</h2>
+    <h3>BFS + Menor Distância em Arestas</h3>
+<pre><code>def bfs_distancia(grafo, inicio):
+    dist = {inicio: 0}
+    fila = [inicio]
+    i = 0
+    while i &lt; len(fila):
+        u = fila[i]
+        i += 1
+        for v in grafo[u]:
+            if v not in dist:
+                dist[v] = dist[u] + 1
+                fila.append(v)
+    return dist  # dist[destino] = menor nº de arestas</code></pre>
+    <h3>Verificar se Grafo é Bipartido (2 Cores)</h3>
+<pre><code>def eh_bipartido(grafo, n):
+    cor = [-1] * n
+    for ini in range(n):
+        if cor[ini] != -1: continue
+        cor[ini] = 0
+        fila = [ini]
+        i = 0
+        while i &lt; len(fila):
+            u = fila[i]; i += 1
+            for v in grafo[u]:
+                if cor[v] == -1:
+                    cor[v] = 1 - cor[u]
+                    fila.append(v)
+                elif cor[v] == cor[u]:
+                    return False
+    return True</code></pre>
+  </div>
+
+  <div class="card">
+    <h2>6. DFS em Grafo (Componentes e Ciclos)</h2>
+    <h3>Componentes Conexos</h3>
+<pre><code>def dfs(grafo, u, visitados):
+    visitados.add(u)
+    for v in grafo[u]:
+        if v not in visitados:
+            dfs(grafo, v, visitados)
+
+visitados = set()
+componentes = 0
+for v in range(n):
+    if v not in visitados:
+        dfs(grafo, v, visitados)
+        componentes += 1</code></pre>
+    <h3>Detectar Ciclo (Não-Direcionado)</h3>
+<pre><code>def tem_ciclo_nao_dir(grafo, u, pai, visitados):
+    visitados.add(u)
+    for v in grafo[u]:
+        if v not in visitados:
+            if tem_ciclo_nao_dir(grafo, v, u, visitados):
+                return True
+        elif v != pai:
+            return True
+    return False</code></pre>
+    <h3>Detectar Ciclo (Direcionado — 3 Estados)</h3>
+<pre><code># estado: 0 = não visitado, 1 = na pilha, 2 = finalizado
+def tem_ciclo_dir(grafo, u, estado):
+    estado[u] = 1
+    for v in grafo[u]:
+        if estado[v] == 1:
+            return True
+        if estado[v] == 0 and tem_ciclo_dir(grafo, v, estado):
+            return True
+    estado[u] = 2
+    return False</code></pre>
+  </div>
+
+  <div class="card full">
+    <h2>7. Ordenação Topológica (Algoritmo de Kahn — Sem Recursão)</h2>
+    <p style="margin:4px 0 8px;">Ideal para grafos direcionados (DAGs / pré-requisitos). Se no final <code>len(ordem) &lt; n</code>, existe ciclo!</p>
+<pre><code>def ordenacao_topologica(grafo, n):
+    grau_entrada = [0] * n
+    for u in range(n):
+        for v in grafo[u]:
+            grau_entrada[v] += 1
+
+    # Para menor ordem lexicográfica, troque a fila por uma lista ordenada ou heapq
+    fila = [u for u in range(n) if grau_entrada[u] == 0]
+    ordem = []
+    i = 0
+    while i &lt; len(fila):
+        u = fila[i]
+        i += 1
+        ordem.append(u)
+        for v in grafo[u]:
+            grau_entrada[v] -= 1
+            if grau_entrada[v] == 0:
+                fila.append(v)
+
+    return ordem if len(ordem) == n else []  # vazio = tem ciclo</code></pre>
+  </div>
+
+</div>
+
+<p style="margin-top: 1.5rem; font-size: 0.9rem;">
+  <a href="../index.html">← Voltar ao Hub</a> ·
+  <a href="consulta-prova-2-arvores-grafos.html">Ver Cola Teórica (Kahoots 5, 6 e 7) →</a>
+</p>
+
+</body>
+</html>
