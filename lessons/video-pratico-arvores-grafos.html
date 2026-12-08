@@ -257,6 +257,7 @@
 
   <div class="controls">
     <button class="primary" id="playBtn" onclick="togglePlay()">⏸ Pausar</button>
+    <button onclick="toggleVoice()" id="voiceBtn">🔊 Voz: ON</button>
     <button onclick="prevStep()">⏮ Anterior</button>
     <button onclick="nextStep()">⏭ Próximo</button>
     <button onclick="cycleSpeed()" id="speedBtn">1.0x</button>
@@ -553,8 +554,26 @@ const steps = [
 
 let idx = 0;
 let playing = true;
+let voiceOn = true;
 let speed = 1;
 let timer = null;
+
+function speak(text) {
+  if (!('speechSynthesis' in window)) return;
+  window.speechSynthesis.cancel();
+  if (!voiceOn || !playing) return;
+  const u = new SpeechSynthesisUtterance(text);
+  u.lang = 'pt-BR';
+  u.rate = Math.min(2, speed * 1.1);
+  window.speechSynthesis.speak(u);
+}
+
+function toggleVoice() {
+  voiceOn = !voiceOn;
+  document.getElementById('voiceBtn').textContent = voiceOn ? '🔊 Voz: ON' : '🔇 Voz: OFF';
+  if (!voiceOn && 'speechSynthesis' in window) window.speechSynthesis.cancel();
+  else speak(steps[idx].narration);
+}
 
 function render() {
   const s = steps[idx];
@@ -570,6 +589,7 @@ function render() {
 
   const btns = document.querySelectorAll('.chap-btn');
   btns.forEach((b, i) => b.classList.toggle('active', i === s.chap));
+  speak(s.narration);
 }
 
 function scheduleNext() {
